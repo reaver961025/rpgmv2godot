@@ -1,0 +1,133 @@
+@tool
+extends Node
+## RPGMV2Godot - autoload API facade (the "library API" entry point).
+##
+## This singleton exposes the whole import pipeline as callable methods so a
+## CLI (headless), the editor dock (GUI) or an MCP server can drive it
+## identically:
+##
+##   RPGMV2G.open_project("/path/to/mvgame")          -> RPGMVProject
+##   RPGMV2G.render_map_png(19, "res://out/M019.png") -> path
+##   RPGMV2G.build_tileset(2, "res://out/")           -> TileSet path
+##   RPGMV2G.build_map_scene(19, "res://maps/")       -> PackedScene path
+##   RPGMV2G.build_map_tree()                         -> RPGMVMapTree
+##
+## Every feature is implemented in a module under addons/rpgmv2godot/; this
+## facade wires them together and keeps the per-frontend code thin.
+
+const VERSION := "0.1.0"
+
+var project: RPGMVProject
+var map_tree: RPGMVMapTree
+
+signal log_line(level: String, message: String)
+
+
+func version() -> String:
+	return VERSION
+
+
+## Open an RPG Maker MV/MZ project folder (contains data/ + img/).
+## Returns an error string, "" when ok.
+func open_project(dir: String) -> String:
+	project = RPGMVProject.new()
+	var err := project.load_project(dir)
+	if err != "":
+		_log("error", err)
+	return err
+
+
+func is_project_open() -> bool:
+	return project != null and project.data_dir != ""
+
+
+## Render one map to a PNG. [code]map_id[/code] or [code]map_json_path[/code]
+## select the map; [code]out_path[/code] is the destination png.
+## Returns the written path or "".
+func render_map_png(map_id: int, out_path: String, options: Dictionary = {}) -> String:
+	var r := RPGMVMapRenderer.new()
+	r.project = project
+	if options.has("frame"):
+		r.frame = int(options["frame"])
+	if options.has("events"):
+		r.render_events = bool(options["events"])
+	if options.has("shadow_alpha"):
+		r.shadow_alpha = float(options["shadow_alpha"])
+	if options.has("bg"):
+		r.bg = options["bg"]
+	var img := r.render_map(map_id)
+	if img == null or img.is_empty():
+		_log("error", "render_map_png: map %d produced an empty image" % map_id)
+		return ""
+	return r.save_png(img, out_path)
+
+
+## Render every map of the project into [code]out_dir[/code].
+## Returns the list of written paths.
+func render_all_maps_png(out_dir: String, options: Dictionary = {}) -> PackedStringArray:
+	var out: PackedStringArray = []
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	for id in project.map_ids():
+		var name := _map_file_name(id)
+		var path := out_dir.path_join(name + ".png")
+		if render_map_png(id, path, options) != "":
+			out.append(path)
+		_log("info", "rendered %s" % path)
+	return out
+
+
+## Build the Godot TileSet resource for one MV tileset id: adapted atlas
+## PNG + .tres with Godot-native terrains (autotile), optional better-terrain
+## metadata, collision polygons and navigation polygons.
+## Returns the .tres path or "".
+func build_tileset(tileset_id: int, out_dir: String, options: Dictionary = {}) -> String:
+	var b := RPGMVTilesetBuilder.new()
+	b.project = project
+	var path := b.build(tileset_id, out_dir, options)
+	_log("info", "tileset %d -> %s" % [tileset_id, path])
+	return path
+
+
+## Build the TileMapLayer-based scene for one map (y-sort + z-index),
+## optionally also saving a PNG render. Returns the .tscn path or "".
+func build_map_scene(map_id: int, out_dir: String, options: Dictionary = {}) -> String:
+	var b := RPGMVMapSceneBuilder.new()
+	b.project = project
+	var path := b.build(map_id, out_dir, options)
+	_log("info", "map %d scene -> %s" % [map_id, path])
+	return path
+
+
+## Build character resources (SpriteFrames or atlas textures) for a
+## character sheet name. Returns the resource path or "".
+func build_character(char_name: String, out_dir: String, options: Dictionary = {}) -> String:
+	var b := RPGMVCharacterBuilder.new()
+	b.project = project
+	var path := b.build(char_name, out_dir, options)
+	_log("info", "character %s -> %s" % [char_name, path])
+	return path
+
+
+## Build (or return cached) the map tree from MapInfos.json.
+func build_map_tree() -> RPGMVMapTree:
+	map_tree = RPGMVMapTree.new()
+	map_tree.build(project)
+	return map_tree
+
+
+## All transfers (map transition events) of the project:
+## [{map_id, event_id, event_name, x, y, target_map, target_x, target_y, ...}]
+func find_transfers(map_id: int = -1) -> Array:
+	var finder := RPGMVTransitionFinder.new()
+	finder.project = project
+	return finder.find(map_id)
+
+
+func _log(level: String, msg: String) -> void:
+	log_line.emit(level, msg)
+
+
+func _map_file_name(map_id: int) -> String:
+	var nm := project.map_name(map_id)
+	var safe := nm.replace("/", " ").replace(":", " ").strip_edges()
+	return "M%03d - %s" % [map_id, safe]

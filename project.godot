@@ -1,0 +1,19 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="rpgmv2godot tests"
+config/features=PackedStringArray("4.4")
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/rpgmv2godot/plugin.cfg")
+
+[autoload]
+
+RPGMV2G="*res://addons/rpgmv2godot/api/rpgmv2godot.gd"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
