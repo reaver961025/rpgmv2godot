@@ -1,7 +1,8 @@
 extends SceneTree
+const TestUtil = preload("res://tests/util.gd")
 func _init():
 	var api = load("res://addons/rpgmv2godot/api/rpgmv2godot.gd").new()
-	api.open_project("/home/z/my-project/testgame/game")
+	api.open_project(TestUtil.game_dir())
 	var tree: RPGMVMapTree = api.build_map_tree()
 	print("nodes: ", tree.nodes.size(), " roots: ", tree.roots.size())
 	print("transfers total: ", tree.transfers.size())

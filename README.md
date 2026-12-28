@@ -21,7 +21,26 @@ Designed as a **library with APIs** (autoload singletons + builder classes) so a
 
 ## Install
 
-Copy `addons/rpgmv2godot/` into your project, enable **RPGMV2Godot** in Project Settings → Plugins (adds the `RPGMV2G` autoload + the "RPGMVImport" dock). Add [better-terrain](https://github.com/Portponky/better-terrain) alongside for its editor painting; our TileSets already carry its metadata.
+Copy `addons/rpgmv2godot/` **and** `addons/better-terrain/` (the vendored dependency) into your project, then enable **RPGMV2Godot** in Project Settings → Plugins (adds the `RPGMV2G` autoload + the "RPGMVImport" dock and registers the `BetterTerrain` autoload of the vendored plugin).
+
+### better-terrain dependency (vendored)
+
+[better-terrain](https://github.com/Portponky/better-terrain) (public domain, `addons/better-terrain/LICENSE.md`) is vendored as a hard dependency: every TileSet we generate is configured for better-terrain **exactly the same way it is configured for Godot's native terrain system** — same terrain per autotile block, same connection model, so either system can paint or repair maps:
+
+- TileSet meta `_better_terrain` = `{terrains: [[name, color, MATCH_TILES, [], {}], …], decoration: […], version: "0.2"}`
+- TileData meta `_better_terrain` = `{type: <terrain index>, <peering cell>: [<terrain index>]}` for each connected side/corner (MATCH_TILES on square tilesets accepts all 8 peering cells — the same 8-connection model of the native `MATCH_CORNERS_AND_SIDES` terrains)
+- terrain names are stable ids: `A1_00…A1_15`, `A2_00…A2_31`, `A3_00…A3_31`, `A4_00…A4_47` (per-sheet block numbers)
+
+`RPGMVBetterTerrainCompat` (tileset_builder/better_terrain_compat.gd) drives the **real vendored plugin**:
+
+```gdscript
+RPGMV2G.verify_better_terrain("res://out/Outside.res")   # metadata audit via plugin code
+RPGMVBetterTerrainCompat.paint_area(tile_map_layer, "A2_07", Rect2i(4, 4, 8, 6))  # paint + solve
+RPGMVBetterTerrainCompat.erase_area(tile_map_layer, Rect2i(6, 5, 2, 1))           # erase + re-solve
+RPGMVBetterTerrainCompat.repair_tileset(tile_set)                                  # stale meta repair
+```
+
+Verified on *Claire's Quest* `tests/test_bt.gd`: the vendored plugin's solver reproduces the exact RPG Maker autotile shape selection — interior cells → shape 0, edges/corners → the RM edge shapes, floor corners follow the RM corner rule (diagonal + both sides same terrain), walls connect by sides only.
 
 ## API (autoload `RPGMV2G`)
 
@@ -55,6 +74,7 @@ addons/rpgmv2godot/
   core/tables.gd             FLOOR/WALL/WATERFALL shape tables (rmmz_core.js)
   render/map_renderer.gd    _paintTiles port -> Image/PNG
   tileset_builder/…          atlas + TileSet + terrains + collisions + nav
+  tileset_builder/better_terrain_compat.gd  vendored better-terrain driver
   map_scene/map_scene_builder.gd   .tscn generation
   characters/character_builder.gd  SpriteFrames + nodes
   tree/map_tree.gd, tree/transition_finder.gd
@@ -73,4 +93,4 @@ Frontends (CLI / editor dock / future MCP) are thin wrappers over the same autol
 
 ## Test game
 
-Verified against [Claire's Quest MV](https://github.com/reaver9610/claires-quest-mv) (private): 336 maps, 6 tilesets, 1534 transitions. Tests in `tests/` run headless via `-s tests/test_*.gd`.
+Verified against [Claire's Quest MV](https://github.com/reaver9610/claires-quest-mv) (private): 336 maps, 6 tilesets, 1534 transitions. Tests in `tests/` run headless via `-s tests/test_*.gd` (set `RPGMV_GAME` to the game folder, or place it at `../game`).

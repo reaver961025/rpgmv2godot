@@ -6,13 +6,14 @@ config_version=5
 config/name="rpgmv2godot tests"
 config/features=PackedStringArray("4.4")
 
-[editor_plugins]
-
-enabled=PackedStringArray("res://addons/rpgmv2godot/plugin.cfg")
-
 [autoload]
 
+BetterTerrain="*res://addons/better-terrain/BetterTerrain.gd"
 RPGMV2G="*res://addons/rpgmv2godot/api/rpgmv2godot.gd"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/better-terrain/plugin.cfg", "res://addons/rpgmv2godot/plugin.cfg")
 
 [rendering]
 

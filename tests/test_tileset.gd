@@ -1,9 +1,10 @@
 extends SceneTree
 ## Test 2: build the "Outside" tileset (id 2) of Claire's Quest MV.
+const TestUtil = preload("res://tests/util.gd")
 
 func _init():
 	var api = load("res://addons/rpgmv2godot/api/rpgmv2godot.gd").new()
-	var err: String = api.open_project("/home/z/my-project/testgame/game")
+	var err: String = api.open_project(TestUtil.game_dir())
 	if err != "":
 		print("FAIL open: ", err)
 		quit(1)

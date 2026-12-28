@@ -1,10 +1,11 @@
 extends SceneTree
 ## Debug: find the memory hotspot in tileset building.
+const TestUtil = preload("res://tests/util.gd")
 
 func _init():
 	print("MEM start: ", _mem())
 	var api = load("res://addons/rpgmv2godot/api/rpgmv2godot.gd").new()
-	var err: String = api.open_project("/home/z/my-project/testgame/game")
+	var err: String = api.open_project(TestUtil.game_dir())
 	print("MEM after open: ", _mem())
 	var b := RPGMVTilesetBuilder.new()
 	b.project = api.project

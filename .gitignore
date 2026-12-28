@@ -1,3 +1,5 @@
 .godot/
 out/
-*.tmp
+out_bt/
+rpgmv_out/
+*.translation

@@ -1,9 +1,10 @@
 extends SceneTree
 ## Test 3: build the Map001 scene (.tscn + .png) using the Outside tileset.
+const TestUtil = preload("res://tests/util.gd")
 
 func _init():
 	var api = load("res://addons/rpgmv2godot/api/rpgmv2godot.gd").new()
-	var err: String = api.open_project("/home/z/my-project/testgame/game")
+	var err: String = api.open_project(TestUtil.game_dir())
 	if err != "":
 		print("FAIL open: ", err)
 		quit(1)
