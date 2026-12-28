@@ -77,13 +77,18 @@ RPGMV2G.export_tile_vocabulary(2, "res://out")  # AI vocabulary + catalog
 
 Every builder is also instantiable directly (`RPGMVMapRenderer.new()` etc. — see `addons/rpgmv2godot/`).
 
+## Embedded documentation (Spanish)
+
+`addons/rpgmv2godot/docs/` ships 11 reference documents — how RPG Maker draws/handles maps and how this addon reproduces it in Godot — consultable from **every frontend**: CLI `docs <topic>` (index with `docs`), the editor dock **Docs tab** (markdown → BBCode viewer with search), and the MCP `get_docs` tool + `rpgmv2godot://docs/*` resources. Topics: `index`, `rendering` (the MV paint pipeline: layers/star/shadow/autotile tables/animations vs our z-index scheme), `tilesets` (tile ids, flags, terrains + better-terrain + collisions + navigation), `maps`, `characters`, `tree`, `assets` (audit/purge/bundle), `semantics` (AI guide: catalog, recipes, analyzer), `mcp`, `cli`, `architecture`.
+
 ## CLI (headless)
 
 ```bash
 godot --headless --path <godot-project> -s addons/rpgmv2godot/cli/cli.gd -- \
     render 19 --project /path/to/mv_game --out out/Map019.png
 # other commands: open | render-all | tileset <id> | scene <id> | chars <name> |
-#   tree | audit | bundle | describe | search | analyze | recipe | serve [--port N]
+#   tree | audit | bundle | describe | search | analyze | recipe | serve |
+#   docs [tema]
 ```
 
 ## Architecture

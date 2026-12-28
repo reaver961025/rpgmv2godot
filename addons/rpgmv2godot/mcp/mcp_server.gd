@@ -498,10 +498,9 @@ func _read_resource(p: Dictionary) -> Dictionary:
         if not uri.begins_with("rpgmv2godot://docs/"):
                 return {"error": {"code": -32602, "message": "unknown resource uri: %s" % uri}}
         var name := uri.substr(len("rpgmv2godot://docs/"))
-        var path := _doc_file(name)
-        if path == "" or not FileAccess.file_exists(path):
+        var text := RPGMVDocs.get_doc(name)
+        if text == "":
                 return {"error": {"code": -32602, "message": "resource not found: %s" % uri}}
-        var text := FileAccess.get_file_as_string(path)
         return {"result": {"contents": [{
                         "uri": uri,
                         "mimeType": "text/markdown",
@@ -544,40 +543,18 @@ func _get_prompt(p: Dictionary) -> Dictionary:
 
 func _docs_text(name: String) -> String:
         if name == "":
-                var idx := "Available docs (get_docs(name) or resources/read rpgmv2godot://docs/<name>):\n"
-                for d in _doc_paths():
-                        idx += "- " + d.get_file().get_basename() + "\n"
-                idx += "\nREADME.md"
-                return idx
-        var path := _doc_file(name)
-        if path == "":
-                return "unknown doc: %s" % name
-        return FileAccess.get_file_as_string(path)
+                return RPGMVDocs.index_text()
+        var doc: String = RPGMVDocs.get_doc(name)
+        return doc if doc != "" else "unknown doc: %s (get_docs without args = índice)" % name
 
 
 func _doc_paths() -> Array:
         var out: Array = []
-        var dir := "res://addons/rpgmv2godot/docs"
-        var da := DirAccess.open(dir)
-        if da != null:
-                da.list_dir_begin()
-                var f := da.get_next()
-                while f != "":
-                        if f.ends_with(".md"):
-                                out.append(dir + "/" + f)
-                        f = da.get_next()
-                da.list_dir_end()
-                out.sort()
+        for id in RPGMVDocs.list_docs():
+                out.append("res://addons/rpgmv2godot/docs/%s.md" % id)
         if out.is_empty() and FileAccess.file_exists("res://README.md"):
-                out.append("res://README.md")   # fallback until docs/ exists
+                out.append("res://README.md")   # fallback when docs/ is absent
         return out
-
-
-func _doc_file(name: String) -> String:
-        for d in _doc_paths():
-                if d.get_file().get_basename() == name:
-                        return d
-        return ""
 
 
 # ---------------------------------------------------------------- helpers

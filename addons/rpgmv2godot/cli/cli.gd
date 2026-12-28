@@ -20,12 +20,21 @@ func _init() -> void:
         if dir == "":
                 dir = "."
         api = load("res://addons/rpgmv2godot/api/rpgmv2godot.gd").new()
-        var err: String = api.open_project(dir)
-        if err != "":
-                print("ERROR open: ", err)
-                quit(1)
-                return
-        print("open: ", dir, " (", api.project.map_ids().size(), " maps)")
+        # docs needs no project; serve opens the game only when given
+        var needs_project := not (cmd in ["docs", "serve"])
+        if cmd == "serve" and dir == ".":
+                needs_project = false
+        if needs_project:
+                var err: String = api.open_project(dir)
+                if err != "":
+                        print("ERROR open: ", err)
+                        quit(1)
+                        return
+                print("open: ", dir, " (", api.project.map_ids().size(), " maps)")
+        elif dir != "." and dir != "":
+                var err2: String = api.open_project(dir)
+                print("open: ", dir if err2 == "" else err2,
+                        " (", api.project.map_ids().size() if err2 == "" else 0, " maps)")
         match cmd:
                 "open":
                         print("OK")
@@ -86,24 +95,31 @@ func _init() -> void:
                         var mv := int(_arg_after("--tile"))
                         if mv == 0:
                                 mv = int(_arg_after("--terrain"))
-                                var d := api.describe_terrain(tid, _arg_after("--terrain"))
+                                var d: String = api.describe_terrain(tid, _arg_after("--terrain"))
                                 print(d)
                         else:
                                 print(api.describe_tile(tid, mv))
                 "search":
                         var tid2 := int(_arg_after("search"))
-                        var rest := argv.slice(argv.find("search") + 1)
-                        rest = rest.filter(func(a): return not a.begins_with("--"))
+                        var rest: Array = Array(argv.slice(argv.find("search") + 1))
+                        rest = rest.filter(func(a): return not String(a).begins_with("--"))
                         for hit in api.search_tiles(tid2, " ".join(rest)):
                                 print("mv:%d %s | %s" % [hit.mv_tile_id, hit.ref, hit.description])
                 "analyze":
                         var mid := int(_arg_after("analyze"))
                         print(api.analyze_map_text(mid))
+                "docs":
+                        var topic: String = _arg_after("docs")
+                        if topic == "" or topic == "--":
+                                print(RPGMVDocs.index_text())
+                        else:
+                                var doc: String = RPGMVDocs.get_doc(topic)
+                                print(doc if doc != "" else "unknown doc: %s (docs = índice)" % topic)
                 "serve":
                         var port := int(_arg_after("--port"))
                         if port == 0:
                                 port = 9877
-                        var srv := load("res://addons/rpgmv2godot/mcp/mcp_server.gd").new()
+                        var srv: Node = load("res://addons/rpgmv2godot/mcp/mcp_server.gd").new()
                         root.add_child(srv)
                         if not srv.start(port):
                                 print("FAIL serve port ", port)
@@ -118,7 +134,7 @@ func _init() -> void:
                                 print("FAIL recipe json: ", json_path)
                                 quit(1)
                                 return
-                        var gen := api.generate_map(recipe)
+                        var gen: Dictionary = api.generate_map(recipe)
                         if gen.is_empty():
                                 print("FAIL generate")
                                 quit(1)
@@ -164,4 +180,5 @@ commands:
   analyze <map_id>                        AI-readable map analysis
   recipe <file.json>                      generate + render + scene a recipe
   serve [--port 9877]                     MCP HTTP server (JSON-RPC on /mcp)
+  docs [tema]                             documentación embebida (índice o tema)
 common: --project <dir> to set the source project""")
