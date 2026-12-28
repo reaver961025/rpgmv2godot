@@ -19,6 +19,8 @@ Designed as a **library with APIs** (autoload singletons + builder classes) so a
 4. **Character resources** — `RPGMVCharacterBuilder` splits MV character sheets into per-character 3×4 frame PNGs + `SpriteFrames` (idle + walk per direction, engine walk cycle `1,2,1,0`), plus `make_node()` for ready `AnimatedSprite2D` nodes with the engine anchor.
 5. **Map tree** — `RPGMVMapTree` / `RPGMVTransitionFinder`: parent/child/sibling hierarchy from `MapInfos.json` and every **Transfer Player** event (code 201) as `{map_id, x, y, target_map, target_x, target_y, ...}` — transition placeholders for map wiring.
 
+6. **Asset audit + purged Godot bundle** — `RPGMVAssetAuditor` scans every data JSON + event command + `plugins.js` parameter to classify which `img/` `audio/` `fonts/` files the game can ever load (unused assets, MD5 duplicate groups, referenced-but-missing), then `RPGMVBundleBuilder.build()` emits a **purged release bundle** that is simultaneously a runnable Godot project and a slimmed MV game: only used assets, full `data/`, both addons, and `godot_gen/` (TileSets, map scenes, SpriteFrames, `map_tree.json`, `transfers.json`, `audit.json`). On *Claire's Quest*: 3626 files (2.23 GB) → 2966 used / 660 unused (**673.7 MB purged**, e.g. 107 unused BGMs, 98 unused battlebacks, 140 unused enemy sprites) + 19 duplicate groups.
+
 ## Install
 
 Copy `addons/rpgmv2godot/` **and** `addons/better-terrain/` (the vendored dependency) into your project, then enable **RPGMV2Godot** in Project Settings → Plugins (adds the `RPGMV2G` autoload + the "RPGMVImport" dock and registers the `BetterTerrain` autoload of the vendored plugin).
@@ -52,6 +54,8 @@ RPGMV2G.build_map_scene(19, "res://out/maps/")  # Feature 3 (+ .png)
 RPGMV2G.build_character("Actor1", "res://out/c/")# Feature 4
 RPGMV2G.build_map_tree()                        # Feature 5
 RPGMV2G.find_transfers(19)                       # transitions of map 19
+RPGMV2G.audit_assets()                          # unused/duplicate report
+RPGMV2G.build_bundle("res://out/bundle")        # purged Godot release bundle
 ```
 
 Every builder is also instantiable directly (`RPGMVMapRenderer.new()` etc. — see `addons/rpgmv2godot/`).
@@ -61,7 +65,8 @@ Every builder is also instantiable directly (`RPGMVMapRenderer.new()` etc. — s
 ```bash
 godot --headless --path <godot-project> -s addons/rpgmv2godot/cli/cli.gd -- \
     render 19 --project /path/to/mv_game --out out/Map019.png
-# other commands: open | render-all | tileset <id> | scene <id> | chars <name> | tree
+# other commands: open | render-all | tileset <id> | scene <id> | chars <name> |
+#   tree | audit | bundle [--out d] [--maps 1,2|all|none] [--renders]
 ```
 
 ## Architecture
@@ -76,6 +81,8 @@ addons/rpgmv2godot/
   tileset_builder/…          atlas + TileSet + terrains + collisions + nav
   tileset_builder/better_terrain_compat.gd  vendored better-terrain driver
   map_scene/map_scene_builder.gd   .tscn generation
+  assets/asset_auditor.gd         used/unused/duplicate asset scan
+  assets/bundle_builder.gd        purged release bundle builder
   characters/character_builder.gd  SpriteFrames + nodes
   tree/map_tree.gd, tree/transition_finder.gd
   editor/import_dock.gd     editor GUI (dock)

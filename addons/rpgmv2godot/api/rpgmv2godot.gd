@@ -143,6 +143,28 @@ func bt_paint_area(tm: TileMapLayer, terrain_name: String, area: Rect2i) -> Stri
         return RPGMVBetterTerrainCompat.paint_area(tm, terrain_name, area)
 
 
+## Audit which game assets are used / unused / duplicated.
+## Returns the report Dictionary (see RPGMVAssetAuditor header).
+func audit_assets(options: Dictionary = {}) -> Dictionary:
+        var a := RPGMVAssetAuditor.new()
+        a.project = project
+        var rep := a.audit(options)
+        _log("info", "audit: %d used / %d unused / %d dup groups" % [
+                rep.used_count, rep.unused_count, rep.dup_groups.size()])
+        return rep
+
+
+## Build a purged Godot-optimized release bundle. Returns the bundle
+## root path or "".
+func build_bundle(out_dir: String, options: Dictionary = {}) -> String:
+        var b := RPGMVBundleBuilder.new()
+        b.project = project
+        var path := b.build(out_dir, options)
+        for line in b.log_lines:
+                _log("info", "bundle: " + line)
+        return path
+
+
 func _log(level: String, msg: String) -> void:
         log_line.emit(level, msg)
 

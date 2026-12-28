@@ -3,3 +3,5 @@ out/
 out_bt/
 rpgmv_out/
 *.translation
+rpgmv_bundle/ 
+godot_gen/
