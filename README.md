@@ -19,7 +19,9 @@ Designed as a **library with APIs** (autoload singletons + builder classes) so a
 4. **Character resources** — `RPGMVCharacterBuilder` splits MV character sheets into per-character 3×4 frame PNGs + `SpriteFrames` (idle + walk per direction, engine walk cycle `1,2,1,0`), plus `make_node()` for ready `AnimatedSprite2D` nodes with the engine anchor.
 5. **Map tree** — `RPGMVMapTree` / `RPGMVTransitionFinder`: parent/child/sibling hierarchy from `MapInfos.json` and every **Transfer Player** event (code 201) as `{map_id, x, y, target_map, target_x, target_y, ...}` — transition placeholders for map wiring.
 
-6. **Asset audit + purged Godot bundle** — `RPGMVAssetAuditor` scans every data JSON + event command + `plugins.js` parameter to classify which `img/` `audio/` `fonts/` files the game can ever load (unused assets, MD5 duplicate groups, referenced-but-missing), then `RPGMVBundleBuilder.build()` emits a **purged release bundle** that is simultaneously a runnable Godot project and a slimmed MV game: only used assets, full `data/`, both addons, and `godot_gen/` (TileSets, map scenes, SpriteFrames, `map_tree.json`, `transfers.json`, `audit.json`). On *Claire's Quest*: 3626 files (2.23 GB) → 2966 used / 660 unused (**673.7 MB purged**, e.g. 107 unused BGMs, 98 unused battlebacks, 140 unused enemy sprites) + 19 duplicate groups.
+7. **Tile semantics (AI-facing, bidirectional)** — every tile of a tileset gets a *text description* (autotile group, connection semantics, passage, material from deterministic pixel analysis, custom overrides via `<game>/semantics/<sheet>.json`), exported as `*_vocabulary.md` + `*_catalog.json`:
+   - **generate**: `RPGMVMapRecipe.generate()` draws a NEW map from a JSON recipe of terrain refs (`{"layer":0,"fill":"A2_00"},{"terrain":"A2_01","rects":[[3,3,5,4]]}`), auto-shaping regions exactly like the RM editor (corner/side signatures, neighbor re-solving) — then render PNG / build scene / find transfers on it, all through the same pipeline;
+   - **analyze**: `RPGMVMapAnalyzer.analyze_map()` turns an existing map into an AI-readable report (per-layer terrain usage with descriptions, material ASCII maps, events, transitions). — `RPGMVAssetAuditor` scans every data JSON + event command + `plugins.js` parameter to classify which `img/` `audio/` `fonts/` files the game can ever load (unused assets, MD5 duplicate groups, referenced-but-missing), then `RPGMVBundleBuilder.build()` emits a **purged release bundle** that is simultaneously a runnable Godot project and a slimmed MV game: only used assets, full `data/`, both addons, and `godot_gen/` (TileSets, map scenes, SpriteFrames, `map_tree.json`, `transfers.json`, `audit.json`). On *Claire's Quest*: 3626 files (2.23 GB) → 2966 used / 660 unused (**673.7 MB purged**, e.g. 107 unused BGMs, 98 unused battlebacks, 140 unused enemy sprites) + 19 duplicate groups.
 
 ## Install
 
@@ -56,6 +58,12 @@ RPGMV2G.build_map_tree()                        # Feature 5
 RPGMV2G.find_transfers(19)                       # transitions of map 19
 RPGMV2G.audit_assets()                          # unused/duplicate report
 RPGMV2G.build_bundle("res://out/bundle")        # purged Godot release bundle
+RPGMV2G.tile_catalog(2)                         # semantic tile catalog
+RPGMV2G.describe_tile(2, 2816)                  # tile -> text
+RPGMV2G.search_tiles(2, "waterfall")            # text -> tiles
+RPGMV2G.analyze_map_text(1)                     # map -> AI-readable text
+RPGMV2G.generate_map(recipe)                     # text recipe -> new map
+RPGMV2G.export_tile_vocabulary(2, "res://out")  # AI vocabulary + catalog
 ```
 
 Every builder is also instantiable directly (`RPGMVMapRenderer.new()` etc. — see `addons/rpgmv2godot/`).
@@ -66,7 +74,7 @@ Every builder is also instantiable directly (`RPGMVMapRenderer.new()` etc. — s
 godot --headless --path <godot-project> -s addons/rpgmv2godot/cli/cli.gd -- \
     render 19 --project /path/to/mv_game --out out/Map019.png
 # other commands: open | render-all | tileset <id> | scene <id> | chars <name> |
-#   tree | audit | bundle [--out d] [--maps 1,2|all|none] [--renders]
+#   tree | audit | bundle | describe | search | analyze | recipe <file.json>
 ```
 
 ## Architecture
@@ -83,6 +91,9 @@ addons/rpgmv2godot/
   map_scene/map_scene_builder.gd   .tscn generation
   assets/asset_auditor.gd         used/unused/duplicate asset scan
   assets/bundle_builder.gd        purged release bundle builder
+  semantics/tile_semantics.gd     AI tile catalog/descriptions/overrides
+  semantics/map_recipe.gd         text recipe -> map (RM-editor autoshaping)
+  semantics/map_analyzer.gd       map -> AI-readable analysis
   characters/character_builder.gd  SpriteFrames + nodes
   tree/map_tree.gd, tree/transition_finder.gd
   editor/import_dock.gd     editor GUI (dock)

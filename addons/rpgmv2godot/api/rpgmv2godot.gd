@@ -19,6 +19,7 @@ const VERSION := "0.1.0"
 
 var project: RPGMVProject
 var map_tree: RPGMVMapTree
+var tile_semantics: RPGMVTileSemantics
 
 signal log_line(level: String, message: String)
 
@@ -59,6 +60,7 @@ func render_map_png(map_id: int, out_path: String, options: Dictionary = {}) -> 
         if img == null or img.is_empty():
                 _log("error", "render_map_png: map %d produced an empty image" % map_id)
                 return ""
+        DirAccess.make_dir_recursive_absolute(out_path.get_base_dir())
         return r.save_png(img, out_path)
 
 
@@ -113,6 +115,79 @@ func build_map_tree() -> RPGMVMapTree:
         map_tree = RPGMVMapTree.new()
         map_tree.build(project)
         return map_tree
+
+
+# ---------------------------------------------------------------- semantics
+
+## Build the tile semantics catalog for a tileset (cached).
+func tile_catalog(tileset_id: int) -> Dictionary:
+        if tile_semantics == null:
+                tile_semantics = RPGMVTileSemantics.new()
+                tile_semantics.project = project
+        return tile_semantics.build_catalog(tileset_id)
+
+
+## Describe one tile by its global MV tile id, in words.
+func describe_tile(tileset_id: int, mv_tile_id: int) -> String:
+        if tile_semantics == null:
+                tile_semantics = RPGMVTileSemantics.new()
+                tile_semantics.project = project
+        return tile_semantics.describe_tile(tileset_id, mv_tile_id)
+
+
+## Describe a terrain (autotile group) by name ("A2_07"), in words.
+func describe_terrain(tileset_id: int, terrain_name: String) -> String:
+        if tile_semantics == null:
+                tile_semantics = RPGMVTileSemantics.new()
+                tile_semantics.project = project
+        return tile_semantics.describe_terrain(tileset_id, terrain_name)
+
+
+## Search tiles by free text (description/material/sheet/ref).
+func search_tiles(tileset_id: int, query: String, limit: int = 40) -> Array:
+        if tile_semantics == null:
+                tile_semantics = RPGMVTileSemantics.new()
+                tile_semantics.project = project
+        return tile_semantics.search_tiles(tileset_id, query, limit)
+
+
+## Export the AI tile vocabulary (markdown) + full catalog (json).
+func export_tile_vocabulary(tileset_id: int, out_dir: String) -> Dictionary:
+        if tile_semantics == null:
+                tile_semantics = RPGMVTileSemantics.new()
+                tile_semantics.project = project
+        var name := str(project.get_tileset(tileset_id).get("name", "tileset%d" % tileset_id))
+        return {
+                "vocabulary": tile_semantics.export_vocabulary(tileset_id,
+                                out_dir.path_join(name + "_vocabulary.md")),
+                "catalog": tile_semantics.export_catalog(tileset_id,
+                                out_dir.path_join(name + "_catalog.json")),
+        }
+
+
+## Analyze an existing map into an AI-readable report.
+func analyze_map(map_id: int) -> Dictionary:
+        var a := RPGMVMapAnalyzer.new()
+        a.project = project
+        return a.analyze_map(map_id)
+
+
+## Analyze an existing map and return the human-readable text.
+func analyze_map_text(map_id: int) -> String:
+        var a := RPGMVMapAnalyzer.new()
+        a.project = project
+        a.analyze_map(map_id)
+        return a.to_text()
+
+
+## Generate a new map from a text recipe (semantic refs). Returns the map
+## Dictionary (registered in the project: render/scene APIs work on it).
+func generate_map(recipe: Dictionary) -> Dictionary:
+        var r := RPGMVMapRecipe.new()
+        r.project = project
+        var map := r.generate(recipe)
+        _log("info", "recipe -> map %s (%s warnings)" % [str(map.get("name", "?")), str(r.warnings.size())])
+        return map
 
 
 ## All transfers (map transition events) of the project:

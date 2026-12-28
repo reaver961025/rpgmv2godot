@@ -204,3 +204,31 @@ func clear_caches() -> void:
 ## Drop one cached map json (free memory after auditing big projects).
 func drop_map(map_id: int) -> void:
         _map_cache.erase(map_id)
+
+
+## Register a runtime-generated map (RPGMVMapRecipe): makes it visible
+## through get_map/map_name so render_map_png/build_map_scene work without
+## writing files into the source game. A MapInfos entry is synthesized when
+## the id is unknown.
+func register_generated_map(map_id: int, map: Dictionary) -> void:
+        _map_cache[map_id] = map
+        _map_ids.append(map_id)
+        _map_ids.sort()
+        var known := false
+        for e in map_infos:
+                if e is Dictionary and int(e.get("id", -1)) == map_id:
+                        known = true
+                        break
+        if not known:
+                var max_order := 0
+                for e in map_infos:
+                        if e is Dictionary:
+                                max_order = maxi(max_order, int(e.get("order", 0)))
+                map_infos.append({
+                        "id": map_id,
+                        "name": str(map.get("name", "Map%03d" % map_id)),
+                        "order": max_order + 1,
+                        "parentId": 0,
+                        "scrollX": 400, "scrollY": 300,
+                        "expanded": true,
+                })

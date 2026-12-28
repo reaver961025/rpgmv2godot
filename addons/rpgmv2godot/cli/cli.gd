@@ -81,6 +81,41 @@ func _init() -> void:
                         if _has_flag("--renders"):
                                 opts["render_pngs"] = true
                         print("-> ", api.build_bundle(out, opts))
+                "describe":
+                        var tid := int(_arg_after("describe"))
+                        var mv := int(_arg_after("--tile"))
+                        if mv == 0:
+                                mv = int(_arg_after("--terrain"))
+                                var d := api.describe_terrain(tid, _arg_after("--terrain"))
+                                print(d)
+                        else:
+                                print(api.describe_tile(tid, mv))
+                "search":
+                        var tid2 := int(_arg_after("search"))
+                        var rest := argv.slice(argv.find("search") + 1)
+                        rest = rest.filter(func(a): return not a.begins_with("--"))
+                        for hit in api.search_tiles(tid2, " ".join(rest)):
+                                print("mv:%d %s | %s" % [hit.mv_tile_id, hit.ref, hit.description])
+                "analyze":
+                        var mid := int(_arg_after("analyze"))
+                        print(api.analyze_map_text(mid))
+                "recipe":
+                        var json_path: String = _arg_after("recipe")
+                        var txt := FileAccess.get_file_as_string(json_path)
+                        var recipe = JSON.parse_string(txt)
+                        if recipe == null:
+                                print("FAIL recipe json: ", json_path)
+                                quit(1)
+                                return
+                        var gen := api.generate_map(recipe)
+                        if gen.is_empty():
+                                print("FAIL generate")
+                                quit(1)
+                                return
+                        var new_id := int(gen["mapId"])
+                        print("generated Map%03d %s" % [new_id, gen["name"]])
+                        print("-> ", api.render_map_png(new_id, "rpgmv_out/Map%03d_AI.png" % new_id))
+                        print("-> ", api.build_map_scene(new_id, "rpgmv_out/scenes"))
                 _:
                         _usage()
         quit(0)
@@ -111,4 +146,8 @@ commands:
   audit                   used/unused/duplicate asset report
   bundle [--out d] [--maps 1,2|all|none] [--renders]
                           purged Godot-optimized release bundle
+  describe <ts> --tile <id> | --terrain <name>   tile semantics
+  search <ts> <text...>                   search tiles by description
+  analyze <map_id>                        AI-readable map analysis
+  recipe <file.json>                      generate + render + scene a recipe
 common: --project <dir> to set the source project""")
