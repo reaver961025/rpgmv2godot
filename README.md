@@ -19,6 +19,15 @@ Designed as a **library with APIs** (autoload singletons + builder classes) so a
 4. **Character resources** — `RPGMVCharacterBuilder` splits MV character sheets into per-character 3×4 frame PNGs + `SpriteFrames` (idle + walk per direction, engine walk cycle `1,2,1,0`), plus `make_node()` for ready `AnimatedSprite2D` nodes with the engine anchor.
 5. **Map tree** — `RPGMVMapTree` / `RPGMVTransitionFinder`: parent/child/sibling hierarchy from `MapInfos.json` and every **Transfer Player** event (code 201) as `{map_id, x, y, target_map, target_x, target_y, ...}` — transition placeholders for map wiring.
 
+8. **MCP HTTP server (pure GDScript)** — `RPGMVMCPServer` + `RPGMVHttpServer` (`TCPServer`/`StreamPeerTCP`, no external deps): Streamable-HTTP MCP endpoint at `POST /mcp` (JSON-RPC 2.0: `initialize` with session id, `notifications/*` → 202, `ping`, `tools/list` **19 tools**, `tools/call`, `resources/list`+`read` on embedded docs, `prompts/list`+`get`; `GET` → 405). The tools expose the whole pipeline — open_project, list_maps, map_tree, transfers, render_map (optionally returning a **base64 image block** for vision agents), build_tileset/scene/character, tile_catalog, describe_tile, search_tiles, analyze_map, generate_map, audit_assets, build_bundle, verify_better_terrain, get_docs. Start it with the CLI `serve` command, the editor dock, or standalone:
+
+```bash
+godot --headless --path <godot-project> \
+    -s addons/rpgmv2godot/mcp/mcp_server_main.gd -- --port 9877 --game /path/to/mv_game
+curl -X POST localhost:9877/mcp -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"describe_tile","arguments":{"tileset_id":2,"tile":"A1_05"}}}'
+```
+
 7. **Tile semantics (AI-facing, bidirectional)** — every tile of a tileset gets a *text description* (autotile group, connection semantics, passage, material from deterministic pixel analysis, custom overrides via `<game>/semantics/<sheet>.json`), exported as `*_vocabulary.md` + `*_catalog.json`:
    - **generate**: `RPGMVMapRecipe.generate()` draws a NEW map from a JSON recipe of terrain refs (`{"layer":0,"fill":"A2_00"},{"terrain":"A2_01","rects":[[3,3,5,4]]}`), auto-shaping regions exactly like the RM editor (corner/side signatures, neighbor re-solving) — then render PNG / build scene / find transfers on it, all through the same pipeline;
    - **analyze**: `RPGMVMapAnalyzer.analyze_map()` turns an existing map into an AI-readable report (per-layer terrain usage with descriptions, material ASCII maps, events, transitions). — `RPGMVAssetAuditor` scans every data JSON + event command + `plugins.js` parameter to classify which `img/` `audio/` `fonts/` files the game can ever load (unused assets, MD5 duplicate groups, referenced-but-missing), then `RPGMVBundleBuilder.build()` emits a **purged release bundle** that is simultaneously a runnable Godot project and a slimmed MV game: only used assets, full `data/`, both addons, and `godot_gen/` (TileSets, map scenes, SpriteFrames, `map_tree.json`, `transfers.json`, `audit.json`). On *Claire's Quest*: 3626 files (2.23 GB) → 2966 used / 660 unused (**673.7 MB purged**, e.g. 107 unused BGMs, 98 unused battlebacks, 140 unused enemy sprites) + 19 duplicate groups.
@@ -74,7 +83,7 @@ Every builder is also instantiable directly (`RPGMVMapRenderer.new()` etc. — s
 godot --headless --path <godot-project> -s addons/rpgmv2godot/cli/cli.gd -- \
     render 19 --project /path/to/mv_game --out out/Map019.png
 # other commands: open | render-all | tileset <id> | scene <id> | chars <name> |
-#   tree | audit | bundle | describe | search | analyze | recipe <file.json>
+#   tree | audit | bundle | describe | search | analyze | recipe | serve [--port N]
 ```
 
 ## Architecture
@@ -94,6 +103,9 @@ addons/rpgmv2godot/
   semantics/tile_semantics.gd     AI tile catalog/descriptions/overrides
   semantics/map_recipe.gd         text recipe -> map (RM-editor autoshaping)
   semantics/map_analyzer.gd       map -> AI-readable analysis
+  mcp/http_server.gd              pure-GDScript HTTP server
+  mcp/mcp_server.gd              MCP JSON-RPC endpoint (19 tools)
+  mcp/mcp_server_main.gd          standalone server entry
   characters/character_builder.gd  SpriteFrames + nodes
   tree/map_tree.gd, tree/transition_finder.gd
   editor/import_dock.gd     editor GUI (dock)

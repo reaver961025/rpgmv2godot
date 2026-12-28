@@ -99,6 +99,17 @@ func _init() -> void:
                 "analyze":
                         var mid := int(_arg_after("analyze"))
                         print(api.analyze_map_text(mid))
+                "serve":
+                        var port := int(_arg_after("--port"))
+                        if port == 0:
+                                port = 9877
+                        var srv := load("res://addons/rpgmv2godot/mcp/mcp_server.gd").new()
+                        root.add_child(srv)
+                        if not srv.start(port):
+                                print("FAIL serve port ", port)
+                                quit(1)
+                                return
+                        print("MCP server listening on 127.0.0.1:", port, "/mcp (Ctrl+C to stop)")
                 "recipe":
                         var json_path: String = _arg_after("recipe")
                         var txt := FileAccess.get_file_as_string(json_path)
@@ -118,6 +129,8 @@ func _init() -> void:
                         print("-> ", api.build_map_scene(new_id, "rpgmv_out/scenes"))
                 _:
                         _usage()
+        if cmd == "serve":
+                return  # keep the process alive: the server polls in _process
         quit(0)
 
 
@@ -150,4 +163,5 @@ commands:
   search <ts> <text...>                   search tiles by description
   analyze <map_id>                        AI-readable map analysis
   recipe <file.json>                      generate + render + scene a recipe
+  serve [--port 9877]                     MCP HTTP server (JSON-RPC on /mcp)
 common: --project <dir> to set the source project""")
