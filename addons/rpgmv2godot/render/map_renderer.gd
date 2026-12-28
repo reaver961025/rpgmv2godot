@@ -199,9 +199,12 @@ func _draw_tile(img: Image, sheets: Array, tile_id: int, x: int, y: int) -> void
 		var dx := x * TS + (i % 2) * Q
 		var dy := y * TS + (i / 2) * Q
 		if is_table and (qsy == 1 or qsy == 5):
-			# table bottom half: quarters from row 3, lower half mirrored
+			# _drawAutotile table branch: full table-surface quadrant, then the
+			# lower half overdrawn with the (mirrored) quadrant top. The first
+			# blit is a FULL quadrant (q x q in rpg_core.js); when the mirror
+			# source is transparent the surface must stay visible below it.
 			var qsx2: int = qsx if qsy == 5 else [0, 3, 2, 1][qsx]
-			_blt(img, sheet, (bx * 2 + qsx2) * Q, (by * 2 + 3) * Q, Q, int(Q / 2.0), dx, dy)
+			_blt(img, sheet, (bx * 2 + qsx2) * Q, (by * 2 + 3) * Q, Q, Q, dx, dy)
 			_blt(img, sheet, sx, sy, Q, int(Q / 2.0), dx, dy + int(Q / 2.0))
 		else:
 			_blt(img, sheet, sx, sy, Q, Q, dx, dy)
@@ -272,7 +275,9 @@ func _draw_event(img: Image, e: Dictionary, names: Array, flags: Array,
 		var sheet := project.get_character(cname)
 		if sheet == null:
 			return
-		var big := cname.begins_with("$")
+		# "$" anywhere in the name = big single-character sheet
+		# (ImageManager.isBigCharacter; covers "!$Light1" style names).
+		var big := cname.contains("$")
 		_draw_character_frame(img, sheet, big, int(image.get("characterIndex", 0)),
 			x, y, int(image.get("pattern", 1)), int(image.get("direction", 2)))
 	elif int(image.get("tileId", 0)) > 0:
@@ -290,6 +295,6 @@ func _draw_character_frame(img: Image, sheet: Image, big: bool, char_index: int,
 	var row_y := (direction - 2) / 2
 	var sx := (blk_x + pattern) * pw
 	var sy := (blk_y + row_y) * ph
-	var dx := x * TS + (TS - pw) / 2
+	var dx := x * TS + ((TS - pw) >> 1)  # floor div (ref: Python //2, engine ~round-half-down)
 	var dy := (y + 1) * TS - ph
 	_blt(img, sheet, sx, sy, pw, ph, maxi(0, dx), maxi(0, dy))

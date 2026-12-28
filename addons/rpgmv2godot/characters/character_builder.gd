@@ -27,7 +27,9 @@ func build(char_name: String, out_dir: String, options: Dictionary = {}) -> Stri
 		push_warning("rpgmv2godot: character sheet not found: %s" % char_name)
 		return ""
 	DirAccess.make_dir_recursive_absolute(out_dir)
-	var big := char_name.begins_with("$")
+	# "$" anywhere in the name = big single-character sheet
+	# (ImageManager.isBigCharacter; covers "!$Light1" style names).
+	var big := char_name.contains("$")
 	var count := 1 if big else 8
 	var safe := _sanitize(char_name)
 	var first_tres := ""
