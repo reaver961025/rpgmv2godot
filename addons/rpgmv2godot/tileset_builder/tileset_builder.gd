@@ -58,7 +58,7 @@ func build(tileset_id: int, out_dir: String, options: Dictionary = {}) -> String
         var use_terrains: bool = options.get("terrains", true)
 
         # ---- 1. plan + render the atlas ---------------------------------------
-        var plan := _plan_atlas(names, sheets)
+        var plan := _plan_atlas(names, sheets, flags)
         var atlas := _render_atlas(plan)
         var base_name := _sanitize(str(tileset.get("name", "Tileset%d" % tileset_id)))
         var png_path := out_dir.path_join(base_name + ".png")
@@ -139,7 +139,7 @@ class _AtlasEntry:
         var sheet_name := ""
 
 
-func _plan_atlas(names: Array, sheets: Array) -> Dictionary:
+func _plan_atlas(names: Array, sheets: Array, flags: Array = []) -> Dictionary:
         var entries: Array = []
         var row := 0
 
@@ -183,7 +183,7 @@ func _plan_atlas(names: Array, sheets: Array) -> Dictionary:
                                                 e.sheet = sheet
                                                 e.sheet_name = str(names[g["sheet"]])
                                                 e.mv_tile_id = RPGMVTileCodec.TILE_ID_A1 + kind * 48 + shape
-                                                e.quarters = _quarters_for(kind, shape, frame, table)
+                                                e.quarters = _quarters_for(kind, shape, frame, table, flags)
                                                 e.atlas = Vector2i(base_x + frame, base_y)
                                                 # only frame 0 is a real tile; frames 1,2 are
                                                 # painted into the atlas but not created as tiles
@@ -201,7 +201,7 @@ func _plan_atlas(names: Array, sheets: Array) -> Dictionary:
                                         e.sheet = sheet
                                         e.sheet_name = str(names[g["sheet"]])
                                         e.mv_tile_id = RPGMVTileCodec.TILE_ID_A1 + kind * 48 + shape
-                                        e.quarters = _quarters_for(kind, shape, 0, table)
+                                        e.quarters = _quarters_for(kind, shape, 0, table, flags)
                                         e.atlas = Vector2i(row % PACK_COLS, row / PACK_COLS)
                                         e.is_real_tile = true
                                         entries.append(e)
@@ -270,23 +270,54 @@ func _frames_for_kind(kind: int) -> Array:
         return [0]
 
 
-func _quarters_for(kind: int, shape: int, frame: int, table: Array) -> Array:
+## Quarter rects of one composed autotile tile. A2 counter tiles ("tables")
+## replicate the engine's _drawAutotile table branch: when the quadrant sits
+## on a surface row (qsy 1 or 5), first blit the full table-surface quadrant
+## (row 3 of the block, mirrored on qsy 1), then overdraw its lower half
+## with the normal quadrant so the table edge stays on top.
+func _quarters_for(kind: int, shape: int, frame: int, table: Array,
+                flags: Array = []) -> Array:
         var block := RPGMVTables.autotile_block(kind, shape, frame)
         if block.x < 0 or shape >= table.size():
                 return []
         var bx: int = block.x
         var by: int = block.y
+        var is_table := false
+        if kind >= 16 and kind < 48:  # A2 only
+                var mv_id := RPGMVTileCodec.TILE_ID_A1 + kind * 48 + shape
+                is_table = mv_id < flags.size() and bool(int(flags[mv_id]) & 0x0080)
         var qs: Array = []
         for i in 4:
                 var qu: Array = table[shape][i]
-                qs.append({
-                        "sx": (bx * 2 + qu[0]) * 24,
-                        "sy": (by * 2 + qu[1]) * 24,
-                        "dx": (i % 2) * 24,
-                        "dy": (i / 2) * 24,
-                        "w": 24,
-                        "h": 24,
-                })
+                var qsx: int = qu[0]
+                var qsy: int = qu[1]
+                if is_table and (qsy == 1 or qsy == 5):
+                        var qsx2: int = qsx if qsy == 5 else [0, 3, 2, 1][qsx]
+                        qs.append({
+                                "sx": (bx * 2 + qsx2) * 24,
+                                "sy": (by * 2 + 3) * 24,
+                                "dx": (i % 2) * 24,
+                                "dy": (i / 2) * 24,
+                                "w": 24,
+                                "h": 24,
+                        })
+                        qs.append({
+                                "sx": (bx * 2 + qsx) * 24,
+                                "sy": (by * 2 + qsy) * 24,
+                                "dx": (i % 2) * 24,
+                                "dy": (i / 2) * 24 + 12,
+                                "w": 24,
+                                "h": 12,
+                        })
+                else:
+                        qs.append({
+                                "sx": (bx * 2 + qsx) * 24,
+                                "sy": (by * 2 + qsy) * 24,
+                                "dx": (i % 2) * 24,
+                                "dy": (i / 2) * 24,
+                                "w": 24,
+                                "h": 24,
+                        })
         return qs
 
 

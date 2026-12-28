@@ -26,16 +26,15 @@ func _init():
 	var packed: PackedScene = load(path)
 	var inst := packed.instantiate()
 	print("root: ", inst.name, " y_sort=", inst.y_sort_enabled)
-	var ground := inst.get_node_or_null("Ground") as TileMapLayer
-	var upper := inst.get_node_or_null("Upper") as TileMapLayer
-	var overhead := inst.get_node_or_null("Overhead") as TileMapLayer
 	var events := inst.get_node_or_null("Events")
-	var counts := {
-		"ground": ground.get_used_cells().size(),
-		"lower": (inst.get_node_or_null("Lower") as TileMapLayer).get_used_cells().size(),
-		"upper": upper.get_used_cells().size(),
-		"overhead": overhead.get_used_cells().size(),
-	}
+	var counts := {}
+	var painted := 0
+	for lname in ["Ground", "Layer1", "Layer2", "Layer3", "Shadows",
+			"TableEdges", "Overhead0", "Overhead1", "Overhead2", "Overhead3"]:
+		var l := inst.get_node_or_null(lname) as TileMapLayer
+		var n := l.get_used_cells().size() if l else 0
+		counts[lname] = n
+		painted += n
 	print("layer cells: ", counts, " events: ", events.get_child_count())
 	# verify tile usage total matches map data non-zero count
 	var m: Dictionary = api.project.get_map(1)
@@ -46,7 +45,6 @@ func _init():
 	for i in w * h * 4:
 		if int(data[i]) > 0:
 			expected += 1
-	var painted: int = counts.ground + counts.lower + counts.upper + counts.overhead
 	print("expected tiles (map data): ", expected, " painted: ", painted)
 	if painted == 0:
 		print("FAIL: nothing painted")

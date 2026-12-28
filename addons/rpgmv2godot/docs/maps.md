@@ -7,32 +7,43 @@ directamente en Godot, más un PNG de verificación.
 
 ```
 Map001_Checkpoint (Node2D, y_sort_enabled=true)
-├── Ground    (TileMapLayer, z_index=0, colisión+navegación activas)
-├── Lower     (TileMapLayer, z_index=1)
-├── Upper     (TileMapLayer, z_index=2)
-├── Events    (Node2D,     z_index=3)
-│   ├── EV001_Sign (Node2D con metadata del evento)
+├── Ground     (TileMapLayer, z_index=0, colisión+navegación activas)
+├── Layer1     (TileMapLayer, z_index=1)   # capa MV 1 sin star
+├── Shadows    (TileMapLayer, z_index=2)   # cuadrantes de sombra (50% negro)
+├── TableEdges (TileMapLayer, z_index=2)   # bordes de mesa A2 counter
+├── Layer2     (TileMapLayer, z_index=3)   # capa MV 2 sin star
+├── Layer3     (TileMapLayer, z_index=4)   # capa MV 3 sin star
+├── Events     (Node2D,       z_index=3, y_sort_enabled)
+│   ├── EV001_Sign (Node2D, z=priority*2+1, con metadata + Sprite2D)
 │   └── EV004_ToInn (Node2D con rpgmv_transfers + is_transition)
-└── Overhead  (TileMapLayer, z_index=5)   # tiles star 0x10
+├── Overhead0  (TileMapLayer, z_index=9)   # star 0x10 de la capa MV 0
+├── Overhead1  (TileMapLayer, z_index=10)
+├── Overhead2  (TileMapLayer, z_index=11)
+└── Overhead3  (TileMapLayer, z_index=12)
 ```
 
-- `y_sort_enabled` en la raíz reproduce el orden por Y del motor: los
-  sprites (eventos, jugador) se ordenan contra los tiles Lower/Overhead
-  por su posición de pie.
-- Cada capa usa el **mismo** TileSet generado; la elección de capa
-  replica `_paintTiles`: capa 0 → Ground; capas 1-3 sin star → Lower
-  (muros A3/A4, is_shadowing) o Upper (decoración); con star → Overhead.
-- El lookup tile id → coordenada de atlas sale del custom data
-  `mv_tile_id` del propio TileSet (round-trip garantizado).
+- Una `TileMapLayer` **por capa MV** (y por capa star): los tiles apilados
+  en una misma celda nunca se sobrescriben entre sí.
+- El orden de render replica `_paintTiles`: t0, t1, sombras, borde de
+  mesa, t2, t3, luego eventos (ordenados por z = `priorityType*2+1` y
+  screenY = `y*48+48-shiftY`), luego los tiles star.
+- `shiftY` sigue al motor (`Game_CharacterBase.shiftY`): personajes
+  normales anclan 6 px por encima del borde inferior de la celda; los
+  sheets de objeto (`!...`) y los tile-events, exactamente en el borde.
+- Cada capa usa el **mismo** TileSet generado; el lookup tile id →
+  coordenada de atlas sale del custom data `mv_tile_id` del propio
+  TileSet (round-trip garantizado).
 
-## Eventos como placeholders
+## Eventos como placeholders con sprite
 
-Cada evento genera un `Node2D` en (x*48+24, (y+1)*48) con metadata
+Cada evento genera un `Node2D` en (x*48+24, screenY) con metadata
 completa: `rpgmv_event_id/name/x/y`, página 1 (`rpgmv_character_name`,
 `rpgmv_character_index`, `rpgmv_direction`, `rpgmv_pattern`,
 `rpgmv_tile_id`) y, si el evento contiene *Transfer Player*, la lista
 `rpgmv_transfers` + `is_transition` — lo que permite al árbol de mapas o
-a un agente IA cablear las transiciones.
+a un agente IA cablear las transiciones. Además, la página 1 se muestra
+como `Sprite2D` (frame del sheet de personaje o tile del atlas), con el
+mismo frame y posición que dibujaría el motor.
 
 ## Condiciones de contorno
 
